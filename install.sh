@@ -1,59 +1,77 @@
 #!/bin/bash
-# claude-ollama-offload installer
-# Copies the hook to ~/.claude/hooks/ and registers it in ~/.claude/settings.json.
+# Understudy installer — registers the hook in ~/.claude/settings.json and
+# lets you choose which of your local models plays the understudy.
 set -euo pipefail
 
-HOOK_SRC="$(cd "$(dirname "$0")" && pwd)/hooks/local-offload.cjs"
-HOOK_DST="$HOME/.claude/hooks/local-offload.cjs"
+SRC="$(cd "$(dirname "$0")" && pwd)"
+HOOK_DST="$HOME/.claude/hooks/understudy.cjs"
 SETTINGS="$HOME/.claude/settings.json"
-MODEL="${LOCAL_OFFLOAD_MODEL:-qwen3.5:4b}"
 
-echo "claude-ollama-offload installer"
+echo "Understudy installer"
 echo
 
-command -v node >/dev/null || { echo "✗ node not found — install Node.js 18+ first"; exit 1; }
-command -v ollama >/dev/null || { echo "✗ ollama not found — install from https://ollama.com first"; exit 1; }
+command -v node >/dev/null || { echo "✗ Node.js 18+ required — https://nodejs.org"; exit 1; }
+command -v ollama >/dev/null || { echo "✗ Ollama required — https://ollama.com"; exit 1; }
 
 if ! curl -s --max-time 3 http://localhost:11434/api/tags >/dev/null 2>&1; then
-  echo "⚠ Ollama daemon not reachable — start it with: ollama serve"
+  echo "⚠ Ollama daemon not reachable. Start it (ollama serve) and re-run."
+  exit 1
 fi
 
-if ! ollama list 2>/dev/null | grep -q "^${MODEL%%:*}"; then
-  echo "Model $MODEL not found locally."
-  read -r -p "Pull it now? (~2.5GB) [y/N] " yn
-  [[ "$yn" =~ ^[Yy] ]] && ollama pull "$MODEL"
+# Let the user pick the understudy from their own models — any model works;
+# smaller responds faster, larger drafts better. Your machine, your call.
+echo "Your local models:"
+MODELS=$(ollama list 2>/dev/null | tail -n +2 | awk '{print $1}' | grep -v ':cloud$' || true)
+if [ -z "$MODELS" ]; then
+  echo "✗ No models pulled yet. Pull any model you like (ollama pull <model>) and re-run."
+  exit 1
 fi
+i=1
+while IFS= read -r m; do echo "  $i) $m"; i=$((i+1)); done <<< "$MODELS"
+echo
+read -r -p "Pick the model to use as your understudy [1]: " CHOICE
+CHOICE="${CHOICE:-1}"
+MODEL=$(echo "$MODELS" | sed -n "${CHOICE}p")
+[ -n "$MODEL" ] || { echo "✗ Invalid choice"; exit 1; }
+echo "→ Understudy model: $MODEL"
 
 mkdir -p "$HOME/.claude/hooks"
-cp "$HOOK_SRC" "$HOOK_DST"
+cp "$SRC/hooks/understudy.cjs" "$HOOK_DST"
+cp "$SRC/savings.mjs" "$HOME/.claude/hooks/understudy-savings.mjs"
 chmod +x "$HOOK_DST"
-echo "✓ hook copied to $HOOK_DST"
+echo "✓ hook installed at $HOOK_DST"
 
 [ -f "$SETTINGS" ] || echo '{}' > "$SETTINGS"
-cp "$SETTINGS" "$SETTINGS.bak-local-offload"
+cp "$SETTINGS" "$SETTINGS.bak-understudy"
 
-node - "$SETTINGS" "$HOOK_DST" <<'EOF'
+MODEL="$MODEL" node - "$SETTINGS" "$HOOK_DST" <<'EOF'
 const fs = require('fs');
 const [,, settingsPath, hookPath] = process.argv;
+const model = process.env.MODEL;
 const d = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
 d.hooks = d.hooks || {};
 d.hooks.UserPromptSubmit = d.hooks.UserPromptSubmit || [];
-const cmd = `node ${hookPath}`;
-const exists = d.hooks.UserPromptSubmit.some(g => (g.hooks || []).some(h => h.command === cmd));
-if (!exists) {
-  d.hooks.UserPromptSubmit.push({ hooks: [{ type: 'command', command: cmd, timeout: 15, statusMessage: 'Checking local offload' }] });
-  fs.writeFileSync(settingsPath, JSON.stringify(d, null, 2));
-  console.log('✓ hook registered in ' + settingsPath);
-} else {
-  console.log('✓ hook already registered');
-}
+// Remove any previous Understudy registration, then add the fresh one.
+d.hooks.UserPromptSubmit = d.hooks.UserPromptSubmit.filter(
+  g => !(g.hooks || []).some(h => (h.command || '').includes('understudy.cjs'))
+);
+d.hooks.UserPromptSubmit.push({
+  hooks: [{
+    type: 'command',
+    command: `UNDERSTUDY_MODEL='${model}' node ${hookPath}`,
+    timeout: 15,
+    statusMessage: 'Understudy rehearsing',
+  }],
+});
+fs.writeFileSync(settingsPath, JSON.stringify(d, null, 2));
 JSON.parse(fs.readFileSync(settingsPath, 'utf8')); // validate
+console.log('✓ hook registered in ' + settingsPath);
 EOF
 
 echo
-echo "Done. Restart Claude Code (or open a new session) and try:"
-echo '  summarize: <paste a long paragraph here>'
+echo "Done. Open a new Claude Code session and try:"
+echo '  summarize: <paste a long paragraph>'
 echo
-echo "Watch savings:   tail -f ~/.claude/local-offload.log"
-echo "Kill-switch:     export LOCAL_OFFLOAD=off"
-echo "Uninstall:       ./uninstall.sh"
+echo "Report:      node ~/.claude/hooks/understudy-savings.mjs"
+echo "Pause:       export UNDERSTUDY=off"
+echo "Uninstall:   ./uninstall.sh"

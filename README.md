@@ -1,103 +1,99 @@
-# claude-ollama-offload
+# Understudy
 
-**Your idle GPU answers before Claude does.**
+**Your local model rehearses the answer. Claude takes the bow.**
 
-A tiny [Claude Code](https://claude.com/claude-code) hook that detects mechanical prompts — *summarize this, classify these, convert to JSON, extract the emails, proofread this* — and pre-computes them on your **local Ollama model** before Claude even starts thinking. Claude reviews the local draft and hands it over instead of generating it token-by-token on your paid plan.
+Understudy is a single-file hook for [Claude Code](https://claude.com/claude-code) that catches routine prompts — *summarize this, classify these, convert to JSON, extract the emails, proofread this* — and has a local model running on your own machine draft the answer **before Claude sees the prompt**. Claude reviews the draft and delivers it, instead of working the whole thing out from scratch.
 
-**Grunt work → your GPU. Judgment → Claude. Tokens → saved.**
+In theater, the understudy rehearses every scene so the lead doesn't have to. Same idea: the routine rehearsal happens on hardware you already own, and the star only steps in to approve the performance — or replace it when it isn't good enough.
 
 ```
-You:    summarize: <500 words of meeting notes>
+You:      summarize: <500 words of meeting notes>
 
-        ⚡ qwen3.5:4b drafts it locally in ~2s, injected as context
+          ⚡ your local model drafts it in ~2s, injected as hidden context
 
-Claude: <reviews draft → delivers it>   ← ~50 output tokens instead of ~200+
+Claude:   reviews the draft → delivers the summary
 ```
 
-## Why this works
+No API keys, no proxy, no rerouting. It works on every Claude plan, including subscriptions, because it's just a hook.
 
-Claude Code hooks can inject context before Claude sees your prompt. This hook classifies your prompt in **zero LLM calls** (pure regex, conservative on purpose), and when it's safe grunt work, asks your local model for a draft. Claude gets the draft with one instruction: *verify it — deliver if good, discard and redo if not.*
+## Why
 
-**Claude keeps the quality gate.** A bad local draft costs you nothing — Claude throws it away and answers itself. A good one costs you a fraction of the output tokens.
+Frontier models are extraordinary at reasoning — and wildly overqualified for turning a comma-separated list into JSON. Yet every one of those grunt prompts spends the same expensive reasoning machinery as your hardest architecture question. Meanwhile your GPU sits idle.
 
-## What gets offloaded (and what never does)
+Understudy routes the rehearsal to the idle hardware and keeps the judgment where it belongs.
 
-| ✅ Offloaded (inline text only) | ❌ Never offloaded |
+## What it actually saves — honest numbers
+
+Most tools in this space wave at "95% savings" without showing their math. Here's ours.
+
+When Understudy hands Claude a finished draft, Claude's job changes from **composing** an answer to **verifying** one. The final answer is still spoken by Claude — those tokens are unchanged. What disappears is the drafting work: the reasoning and composition that modern thinking-mode models burn through before the first visible word.
+
+Measured on real prompts during development (token counts estimated at 4 chars/token):
+
+| Prompt | Local draft | Draft time | What Claude skipped |
+|---|---|---|---|
+| Summarize a quarterly report (≈360 words) | ~90 tokens | 5.3s | composing the summary |
+| Classify 5 support tickets by urgency | ~9 tokens | 1.7s | working through each ticket |
+| Convert a record to JSON | ~30 tokens | 2.2s | deriving the structure |
+
+For a thinking-mode model, composing answers like these typically costs several times the visible answer length in reasoning tokens; verification of a correct draft costs a fraction of that. We won't put a fake percentage on it — it depends on your model, your plan, and your prompt mix. Run `node ~/.claude/hooks/understudy-savings.mjs` after a week and read your own numbers. The log records every draft and every skip.
+
+The trade you're making is transparent: a few hundred input tokens (the injected draft) in exchange for the composition work — plus a faster answer, because most of it was written before Claude started.
+
+## What gets offloaded — and what never will
+
+| ✅ Rehearsed locally (inline text only) | ❌ Always straight to Claude |
 |---|---|
 | `summarize: <text>` | anything mentioning files or paths |
-| `classify these: <items>` | anything mentioning code, repos, bugs, tests |
-| `convert this into json/csv/yaml/table: <data>` | anything with URLs (needs fetching) |
-| `extract the emails/names/dates from: <text>` | anything with @-mentions |
-| `proofread: <text>` | questions, reasoning, debugging, writing that matters |
+| `classify these: <items>` | anything about code, repos, bugs, or tests |
+| `convert this into json / csv / a table: <data>` | anything containing a URL |
+| `extract the emails / names / dates from: <text>` | anything with @-mentions |
+| `proofread: <text>` | questions, reasoning, debugging — anything requiring judgment |
 
-Three more guarantees:
+The classifier is deliberately conservative regex — microseconds per prompt, zero LLM calls, and it errs toward *missing* an offload rather than ever offloading something that needs real context.
 
-- **Warm-hit only** — if the model isn't already loaded, your prompt is *never* stalled by a 10-30s model load. The hook skips instantly and warms the model in the background, so the *next* mechanical prompt hits fast.
-- **Fail-open** — Ollama down, busy, or slow? Silent skip. Claude Code behaves exactly as if this hook didn't exist.
-- **Hard timeout** — the draft attempt is capped (10s default); the hook kills itself rather than hold your prompt hostage.
+### Three promises
+
+1. **Claude keeps the quality gate.** Every draft arrives with instructions to verify it and to discard it entirely if it's flawed. You never receive local-model output that Claude didn't sign off on. A bad draft costs you nothing.
+2. **Your prompt is never held hostage.** If the local model isn't loaded, Understudy skips instantly and warms it in the background for next time. If Ollama is down, busy, or slow, it skips. A hard timeout guarantees the ceiling.
+3. **Fail-open, always.** Every failure mode ends the same way: Claude Code behaves exactly as if Understudy weren't installed.
 
 ## Install
 
-Requires: Node 18+, [Ollama](https://ollama.com), Claude Code.
+You need Node 18+, [Ollama](https://ollama.com), and any local model you've pulled — Understudy doesn't care which. Pick whatever suits your hardware: small models respond in a couple of seconds on a modest laptop and are more than capable of this class of work; larger ones draft better if you have the memory. The installer shows your models and lets you choose.
 
 ```bash
-git clone https://github.com/danielarif26/claude-ollama-offload
-cd claude-ollama-offload
+git clone https://github.com/danielarif26/understudy
+cd understudy
 ./install.sh
 ```
 
-That's it. Open a new Claude Code session and paste a long paragraph after `summarize:`.
+Open a new Claude Code session and paste a long paragraph after `summarize:`. That's the whole setup.
 
-## Real output
+## Configuration
 
-Tested on a 16GB MacBook running qwen3.5:4b:
-
-```
-[LOCAL-OFFLOAD] Task class "classify" pre-computed by local model qwen3.5:4b in 1655ms
---- LOCAL DRAFT START ---
-1) High   ← payment page down
-2) Low    ← footer typo
-3) Medium ← delayed reset emails
-4) High   ← cross-account data leak
-5) Low    ← dark mode toggle
---- LOCAL DRAFT END ---
-```
-
-Claude verified and delivered. Output tokens spent on generation: **zero**.
-
-## Config
-
-Everything is an env var — no config file.
-
-| Variable | Default | What |
+| Env var | Default | Purpose |
 |---|---|---|
-| `LOCAL_OFFLOAD` | `on` | set `off` to disable |
-| `LOCAL_OFFLOAD_MODEL` | `qwen3.5:4b` | any small instruct model you've pulled |
-| `LOCAL_OFFLOAD_TIMEOUT_MS` | `10000` | draft time cap |
-| `OLLAMA_BASE_URL` | `http://localhost:11434` | remote Ollama works too |
+| `UNDERSTUDY` | `on` | set `off` to pause without uninstalling |
+| `UNDERSTUDY_MODEL` | chosen at install | any Ollama model; unset falls back to your smallest pulled model |
+| `UNDERSTUDY_TIMEOUT_MS` | `10000` | draft time ceiling |
+| `OLLAMA_BASE_URL` | `http://localhost:11434` | a remote Ollama box works too |
 
-Audit every offload: `tail -f ~/.claude/local-offload.log` (jsonl — class, latency, draft size, skip reasons).
+Every draft and every skip is logged to `~/.claude/understudy.log` with class, latency, and sizes. `./uninstall.sh` removes everything cleanly.
 
-## FAQ
+## Questions you're probably asking
 
-**Doesn't a 4B model give worse answers?**
-It drafts; Claude decides. Flawed drafts are discarded — you only ever receive output Claude signed off on. And the offloaded classes (reformat, extract, classify, summarize inline text) are exactly what small models are reliably good at.
+**Won't a small local model give me worse answers?**
+It drafts; Claude decides. The offloaded task classes — reformatting, extraction, classification, summarizing text that's right there in the prompt — are precisely what small models do reliably. When one gets it wrong anyway, Claude discards the draft and answers itself. The floor is exactly where it was before.
 
-**Why regex classification instead of a classifier model?**
-A classifier call would cost latency on *every* prompt. Regex costs microseconds, and being conservative means false negatives (missed savings) instead of false positives (wrong offloads). Right tradeoff.
+**Why regex instead of a model for classification?**
+A classifier model would add latency to *every* prompt you ever type. Regex costs microseconds and fails in the safe direction: a missed offload wastes nothing, a wrong offload would waste your time. Conservative wins.
 
-**Does this send my prompts anywhere?**
-Only to your own Ollama at localhost (or wherever `OLLAMA_BASE_URL` points). Nothing else.
+**Where does my prompt go?**
+To your own Ollama instance and nowhere else.
 
-**Works with subscription (Pro/Max) plans?**
-Yes — it's a hook, not a proxy. No API rerouting, no auth games.
-
-**Uninstall?**
-`./uninstall.sh` — removes the hook and its registration, restores nothing else.
-
-## How it fits your stack
-
-This is deliberately the *smallest possible* version of the idea: one file, one hook, zero dependencies. If you want the full version — 3-tier routing (local → cheap API → premium), quota windows, hallucination verification — this pairs well with a tiered router; the hook's classifier and the router's tiers use the same philosophy: **route before you reason.**
+**Does it interfere with my other hooks or tools?**
+No. It's one additional UserPromptSubmit hook that either prints a context block or prints nothing.
 
 ## License
 
