@@ -63,6 +63,12 @@ The classifier is deliberately conservative regex — microseconds per prompt, z
 You need Node 18+, [Ollama](https://ollama.com), and any local model you've pulled — Understudy doesn't care which. Pick whatever suits your hardware: small models respond in a couple of seconds on a modest laptop and are more than capable of this class of work; larger ones draft better if you have the memory. The installer shows your models and lets you choose.
 
 ```bash
+npx claude-understudy install
+```
+
+Or from a clone:
+
+```bash
 git clone https://github.com/danielarif26/understudy
 cd understudy
 ./install.sh

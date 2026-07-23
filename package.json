@@ -1,0 +1,37 @@
+{
+  "name": "claude-understudy",
+  "version": "1.0.0",
+  "description": "Claude Code hook that lets a local Ollama model draft routine prompts before Claude sees them — Claude keeps the quality gate.",
+  "bin": {
+    "claude-understudy": "bin/understudy.mjs"
+  },
+  "files": [
+    "bin/",
+    "hooks/",
+    "install.sh",
+    "uninstall.sh",
+    "savings.mjs"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "claude",
+    "claude-code",
+    "ollama",
+    "hooks",
+    "local-llm",
+    "token-savings",
+    "offload"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/danielarif26/understudy.git"
+  },
+  "homepage": "https://github.com/danielarif26/understudy#readme",
+  "bugs": {
+    "url": "https://github.com/danielarif26/understudy/issues"
+  },
+  "author": "S M Arifuzzaman",
+  "license": "MIT"
+}
