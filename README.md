@@ -1,3 +1,26 @@
+<p align="center">
+  <img src="assets/banner.svg" alt="Understudy banner" width="100%" />
+</p>
+
+<h3 align="center">Your local model rehearses the answer. Claude takes the bow.</h3>
+
+<p align="center">
+  <a href="https://img.shields.io/github/license/danielarif26/understudy?style=for-the-badge"><img src="https://img.shields.io/github/license/danielarif26/understudy?style=for-the-badge" alt="License"/></a>
+  <a href="https://img.shields.io/github/languages/top/danielarif26/understudy?style=for-the-badge"><img src="https://img.shields.io/github/languages/top/danielarif26/understudy?style=for-the-badge" alt="Language"/></a>
+  <a href="https://img.shields.io/badge/PRs-welcome-brightgreen?style=for-the-badge"><img src="https://img.shields.io/badge/PRs-welcome-brightgreen?style=for-the-badge" alt="PRs Welcome"/></a>
+  <a href="https://img.shields.io/github/last-commit/danielarif26/understudy?style=for-the-badge"><img src="https://img.shields.io/github/last-commit/danielarif26/understudy?style=for-the-badge" alt="Last Commit"/></a>
+</p>
+
+<p align="center">
+  <a href="#why">Why</a> ·
+  <a href="#install">Install</a> ·
+  <a href="#configuration">Configuration</a> ·
+  <a href="#questions-youre-probably-asking">FAQ</a> ·
+  <a href="https://github.com/danielarif26/understudy/issues">Issues</a>
+</p>
+
+---
+
 # Understudy
 
 **Your local model rehearses the answer. Claude takes the bow.**
@@ -108,3 +131,8 @@ I'm S M Arifuzzaman, an IT technician and web developer in Paris — Understudy 
 ## License
 
 MIT © S M Arifuzzaman
+
+---
+
+Built by [S M Arifuzzaman](https://smarifuzzaman.online) — [X](https://x.com/shuvro_jaman) ·
+[Instagram](https://www.instagram.com/shuvroz) · [YouTube](https://www.youtube.com/@secretaihub)
