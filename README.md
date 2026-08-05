@@ -101,6 +101,10 @@ To your own Ollama instance and nowhere else.
 **Does it interfere with my other hooks or tools?**
 No. It's one additional UserPromptSubmit hook that either prints a context block or prints nothing.
 
+## Author
+
+I'm S M Arifuzzaman, an IT technician and web developer in Paris — Understudy grew out of my own Claude Code sessions burning frontier reasoning on prompts that didn't need it. More of what I build, including [technicien-informatique-paris.fr](https://www.technicien-informatique-paris.fr/), lives at [smarifuzzaman.online](https://smarifuzzaman.online).
+
 ## License
 
 MIT © S M Arifuzzaman
