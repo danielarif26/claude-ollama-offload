@@ -1,5 +1,6 @@
 <p align="center">
   <img src="assets/banner.svg" alt="Understudy banner" width="100%" />
+  <img src="assets/hero.jpg" alt="two figures learning at one desk" width="100%">
 </p>
 
 <h3 align="center">Your local model rehearses the answer. Claude takes the bow.</h3>
